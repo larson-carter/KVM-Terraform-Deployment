@@ -19,7 +19,7 @@ Terraform does **not** natively “install an OS from ISO”. This project bridg
 2. Passing deterministic Anaconda boot arguments:
 
    * `inst.stage2=cdrom`
-   * `inst.ks=cdrom:/ks.cfg`
+   * `inst.ks=hd:LABEL=KS:/ks.cfg`
 3. Generating the Kickstart file **inside Terraform**
 4. Packaging Kickstart into a tiny ISO attached as a second CD-ROM
 5. Installing RHEL from the host’s ISO (air-gapped friendly)

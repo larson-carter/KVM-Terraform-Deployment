@@ -37,7 +37,7 @@ locals {
   cmdline = join(" ", [
     "inst.text",
     "inst.stage2=cdrom",
-    "inst.ks=cdrom:/ks.cfg",
+    "inst.ks=hd:LABEL=KS:/ks.cfg",
     "console=ttyS0,115200n8",
   ])
 }
