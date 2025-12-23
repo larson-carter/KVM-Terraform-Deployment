@@ -1,0 +1,59 @@
+#version=RHEL9
+text
+reboot
+eula --agreed
+
+lang en_US.UTF-8
+keyboard us
+timezone America/Chicago --utc
+
+# Install source (we boot stage2 from the attached OS ISO)
+cdrom
+
+rootpw --iscrypted ${rootpw_hash}
+sshkey --username=root "${ssh_pubkey}"
+
+selinux --enforcing
+firewall --enabled --service=ssh
+services --enabled=sshd
+
+# Storage: simple and minimal
+ignoredisk --only-use=vda
+zerombr
+clearpart --all --initlabel
+autopart --type=lvm --fstype=xfs
+
+%packages --excludedocs
+@^minimal-environment
+NetworkManager
+openssh-server
+%end
+
+%post --interpreter=/usr/bin/bash --log=/root/ks-post.log
+set -euxo pipefail
+
+# Hostname
+hostnamectl set-hostname "${hostname}"
+
+# Pick a primary interface (first ethernet)
+IFACE="$(nmcli -t -f DEVICE,TYPE device status | awk -F: '$2=="ethernet"{print $1; exit}')"
+if [ -z "$${IFACE}" ]; then
+  IFACE="$(nmcli -t -f DEVICE device status | awk -F: '$1!="lo"{print $1; exit}')"
+fi
+
+CONN="static-${hostname}"
+nmcli con del "$${CONN}" 2>/dev/null || true
+nmcli con add type ethernet ifname "$${IFACE}" con-name "$${CONN}" ipv4.method manual ipv6.method disabled
+
+nmcli con mod "$${CONN}" ipv4.addresses "${static_ip}/${prefix}"
+nmcli con mod "$${CONN}" ipv4.gateway "${gateway}"
+%{ if length(dns) > 0 ~}
+nmcli con mod "$${CONN}" ipv4.dns "${join(" ", dns)}"
+%{ else ~}
+nmcli con mod "$${CONN}" ipv4.ignore-auto-dns yes
+%{ endif ~}
+nmcli con mod "$${CONN}" autoconnect yes
+
+nmcli con up "$${CONN}" || true
+systemctl enable --now sshd
+%end
